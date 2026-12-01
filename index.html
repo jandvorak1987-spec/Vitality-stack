@@ -204,6 +204,62 @@
       color: var(--warn);
     }
 
+    /* Přepínač SportWave Venom uvnitř předtréninkového bloku */
+    .venom-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px dashed rgba(245, 158, 11, 0.38);
+      border-radius: 12px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .venom-toggle.active {
+      background: var(--warn-soft);
+      border-style: solid;
+      border-color: var(--warn);
+    }
+
+    .venom-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .venom-box-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 2px solid var(--warn);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0b1120;
+      flex-shrink: 0;
+    }
+
+    .venom-toggle.active .venom-box-check {
+      background: var(--warn);
+    }
+
+    .venom-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--warn);
+    }
+
+    .venom-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
     .section {
       background: var(--card);
       border: 1px solid var(--card-border);
@@ -462,6 +518,18 @@
         <div class="section-title" id="preBlockTitle">2. 45–60 min před tréninkem / výkonem</div>
         <div class="section-sub" id="preBlockSub">NO pumpa, PDE5 &amp; fokus</div>
       </div>
+
+      <!-- VOLITELNÝ PŘEPÍNAČ PRO SPORTWAVE VENOM -->
+      <div class="venom-toggle" id="venomToggleWrap" onclick="toggleUseVenom()">
+        <div class="venom-left">
+          <div class="venom-box-check" id="venomCheckIcon"></div>
+          <div>
+            <div class="venom-title">Dávám před tréninkem SportWave Venom (16,5 g)</div>
+            <div class="venom-sub">Automaticky upraví Citrulin a Theanin (obsahuje 6 g Citrulin Malátu + 100 mg Theaninu + ~210 mg kofeinu)</div>
+          </div>
+        </div>
+      </div>
+
       <div id="blockPre"></div>
     </div>
 
@@ -469,7 +537,7 @@
     <div class="section evening-boost" id="sectionDateNight" style="display:none;">
       <div class="section-head">
         <div class="section-title" style="color:var(--purple);">2B. 45–60 min před večerem / fajn chvilkou</div>
-        <div class="section-sub">2. vlna NO + PDE5</div>
+        <div class="section-sub">2. vlna NO + PDE5 (bez kofeinu)</div>
       </div>
       <div id="blockDateNight"></div>
     </div>
@@ -498,6 +566,7 @@
       </div>
       <ul class="rules-list">
         <li><strong>Nikdy ne nalačno:</strong> Tongkat Ali 3 %, Fadogii a Zinek ber až po snídani (prevence nevolnosti).</li>
+        <li><strong>SportWave Venom (16,5 g):</strong> Používej jen před tréninkem, <strong>nikdy před večerní akcí</strong> (kofein stahuje cévy a Beta-Alanin svědí).</li>
         <li><strong>Odměrka 0,5 ml = ~250 mg prášku:</strong> U Škornice a L-Theaninu proto 0,5 g odpovídá 2 zarovnaným 0,5ml odměrkám.</li>
         <li><strong>Víkend So–Ne:</strong> Pauza od Tongkat Ali, Fadogie, Škornice, Bóru i večerní Ashwagandhy. Ráno místo nich dáváš <strong>MAXXWIN ranní směs (5,5 g)</strong> + D3+K2, Zinek a Boswellii.</li>
         <li><strong>Fadogia limit:</strong> Max. 3–4 týdny v kuse (Po–Pá), pak min. 2 týdny pauza kvůli játrům.</li>
@@ -553,15 +622,16 @@
       return getDateKeyOffset(targetIdx - todayIdx);
     }
 
-    let state = JSON.parse(localStorage.getItem("supp_protocol_v8") || "{}");
+    let state = JSON.parse(localStorage.getItem("supp_protocol_v9") || "{}");
     if (!state.checks) state.checks = {};
     if (!state.feelings) state.feelings = {};
     if (!state.dayModes) state.dayModes = {};
+    if (!state.useVenom) state.useVenom = {};
     if (!state.fadogiaStart) state.fadogiaStart = getDateKeyForDayIdx(todayIdx);
     if (typeof state.fadogiaManualOff !== "boolean") state.fadogiaManualOff = false;
 
     function saveState() {
-      localStorage.setItem("supp_protocol_v8", JSON.stringify(state));
+      localStorage.setItem("supp_protocol_v9", JSON.stringify(state));
     }
 
     function getSelectedDayMode() {
@@ -572,6 +642,21 @@
     function setDayMode(mode) {
       const key = getDateKeyForDayIdx(selectedIdx);
       state.dayModes[key] = mode;
+      if (mode === "rest") {
+        state.useVenom[key] = false;
+      }
+      saveState();
+      render();
+    }
+
+    function getUseVenom() {
+      const key = getDateKeyForDayIdx(selectedIdx);
+      return !!state.useVenom[key] && getSelectedDayMode() !== "rest";
+    }
+
+    function toggleUseVenom() {
+      const key = getDateKeyForDayIdx(selectedIdx);
+      state.useVenom[key] = !state.useVenom[key];
       saveState();
       render();
     }
@@ -679,7 +764,7 @@
       return { cycleDay, autoOff, isOff };
     }
 
-    function getItems(isSelectedWeekend, advice, dayMode) {
+    function getItems(isSelectedWeekend, advice, dayMode, withVenom) {
       const fadogiaInfo = getFadogiaCycleInfo(isSelectedWeekend);
       const isSplit = (dayMode === "split");
       const isRest = (dayMode === "rest");
@@ -767,13 +852,27 @@
       let dateNight = [];
 
       if (isSplit) {
-        pre = [
+        // ROZDĚLENÝ REŽIM: TRÉNINK + VEČER
+        if (withVenom) {
+          pre.push({
+            id: "venom_train",
+            name: "SportWave Venom Preworkout",
+            dose: "16,5 g (1 odměrka)",
+            adjusted: true,
+            note: "Obsahuje 6 g Citrulin Malátu (≈4 g Citrulinu), 4 g Beta-Alaninu, 1 g červené řepy, ~210 mg kofeinu a 100 mg L-Theaninu.",
+            paused: false
+          });
+        }
+
+        pre.push(
           {
             id: "citrulin_train",
-            name: "L-Citrulin (1. dávka před tréninkem)",
-            dose: "5–6 g čistý (nebo 7–8 g malát)",
-            adjusted: false,
-            note: "Svalová pumpa a prokrvení na trénink (druhou část necháváš na večer).",
+            name: withVenom ? "L-Citrulin čistý (volitelné dorovnání)" : "L-Citrulin (1. dávka před tréninkem)",
+            dose: withVenom ? "+2–3 g čistý (nebo vynechat)" : "5–6 g čistý (nebo 7–8 g malát)",
+            adjusted: withVenom,
+            note: withVenom
+              ? "Ve Venomu už máš 6 g Citrulin Malátu. Dosyp jen 2–3 g čistého Citrulinu, pokud chceš extra pumpu."
+              : "Svalová pumpa a prokrvení na trénink (druhou část necháváš na večer).",
             paused: false
           },
           {
@@ -781,18 +880,25 @@
             name: "Borovicová kůra (90 % OPC)",
             dose: "1 kapsle (240 mg)",
             adjusted: false,
-            note: "Aktivuje eNOS enzym na celé odpoledne i večer.",
+            note: withVenom
+              ? "Aktivuje eNOS enzym a zesiluje Citrulin i dusičnany z červené řepy ve Venomu."
+              : "Aktivuje eNOS enzym na celé odpoledne i večer.",
             paused: false
           },
           {
             id: "theanine_train",
             name: "BrainMax L-Theanine (1. dávka)",
-            dose: "200 mg (1 zarovnaná 0,5ml odměrka)",
-            adjusted: false,
-            note: "Čistý fokus na těžké série bez přestimulování.",
-            paused: false
+            dose: withVenom ? "100 mg (1/2 odměrky) • volitelně" : "200 mg (1 zarovnaná 0,5ml odměrka)",
+            adjusted: withVenom,
+            note: withVenom
+              ? "100 mg L-Theaninu už máš přímo ve Venomu (přidej 1/2 odměrky jen kdybys chtěl víc zjemnit kofein)."
+              : "Čistý fokus na těžké série bez přestimulování.",
+            paused: withVenom
           }
-        ];
+        );
+        if (withVenom) {
+          pre[pre.length - 1].pauseReason = "Již obsaženo ve Venomu (100 mg)";
+        }
 
         dateNight = [
           {
@@ -834,13 +940,48 @@
           }
         ];
       } else {
-        pre = [
+        // KLASICKÝ REŽIM: JEN TRÉNINK NEBO VOLNÝ DEN
+        if (withVenom && !isRest) {
+          pre.push({
+            id: "venom_pre",
+            name: "SportWave Venom Preworkout",
+            dose: "16,5 g (1 odměrka)",
+            adjusted: true,
+            note: "Obsahuje 6 g Citrulin Malátu (≈4 g Citrulinu), 4 g Beta-Alaninu, 1 g červené řepy, ~210 mg kofeinu a 100 mg L-Theaninu.",
+            paused: false
+          });
+        }
+
+        const citrulinDose = withVenom
+          ? "+2–4 g čistý Citrulin (dorovnání)"
+          : "6–8 g čistý (nebo 8–10 g malát)";
+        const citrulinNote = withVenom
+          ? "Ve Venomu už máš 6 g Citrulin Malátu (≈4 g čistého) + červenou řepu. Dosyp jen 2–4 g čistého Citrulinu."
+          : "Hlavní motor oxidu dusnatého (NO), prokrvení, erekce a pumpa.";
+
+        let theanineDose = advice.boostTheanine ? "400 mg (2 odměrky) • zvýšeno" : "200–400 mg (1–2 odměrky)";
+        let theanineNote = "Klidný fokus, tlumí nervozitu a stresový blok. Přisypat do sklenice k Citrulinu.";
+        let theaninePaused = false;
+        let theaninePauseReason = "";
+
+        if (withVenom) {
+          if (advice.boostTheanine) {
+            theanineDose = "+200–300 mg (1 odměrka navíc)";
+            theanineNote = "Ve Venomu je 100 mg; poradce doporučuje 400 mg celkem, proto dosyp 1 zarovnanou odměrku.";
+          } else {
+            theaninePaused = true;
+            theaninePauseReason = "Již ve Venomu (100 mg)";
+            theanineNote = "100 mg L-Theaninu už máš ve Venomu – samostatně nemusíš přisypávat.";
+          }
+        }
+
+        pre.push(
           {
             id: "citrulin",
-            name: "L-Citrulin (prášek)",
-            dose: "6–8 g čistý (nebo 8–10 g malát)",
-            adjusted: false,
-            note: "Hlavní motor oxidu dusnatého (NO), prokrvení, erekce a pumpa.",
+            name: withVenom ? "L-Citrulin čistý (doplnění k Venomu)" : "L-Citrulin (prášek)",
+            dose: citrulinDose,
+            adjusted: withVenom,
+            note: citrulinNote,
             paused: isRest,
             pauseReason: "Volný den (nepovinné)"
           },
@@ -849,7 +990,9 @@
             name: "Borovicová kůra (90 % OPC)",
             dose: "1 kapsle (240 mg)",
             adjusted: false,
-            note: "Aktivuje eNOS enzym a prodlužuje účinek L-Citrulinu.",
+            note: withVenom
+              ? "Aktivuje eNOS enzym a zesiluje Citrulin i dusičnany z červené řepy ve Venomu."
+              : "Aktivuje eNOS enzym a prodlužuje účinek L-Citrulinu.",
             paused: isRest,
             pauseReason: "Volný den (nepovinné)"
           },
@@ -858,17 +1001,18 @@
             name: "Kenay Černý zázvor (SIRTMAX®)",
             dose: "1–2 kapsle (100–200 mg)",
             adjusted: false,
-            note: "15 % polymethoxyflavonů (inhibice PDE5). Před náročným večerem dej 2 kapsle.",
+            note: "15 % polymethoxyflavonů (inhibice PDE5). Před náročným večerem dej 2 kapsle (bez Venomu).",
             paused: isRest,
             pauseReason: "Volný den (nepovinné)"
           },
           {
             id: "theanine",
             name: "BrainMax L-Theanine (prášek)",
-            dose: advice.boostTheanine ? "400 mg (2 odměrky) • zvýšeno" : "200–400 mg (1–2 odměrky)",
-            adjusted: advice.boostTheanine,
-            note: "Klidný fokus, tlumí nervozitu a stresový blok. Přisypat do sklenice k Citrulinu.",
-            paused: false
+            dose: theanineDose,
+            adjusted: advice.boostTheanine || withVenom,
+            note: theanineNote,
+            paused: theaninePaused,
+            pauseReason: theaninePauseReason
           },
           {
             id: "skornice_pre",
@@ -879,16 +1023,16 @@
             paused: isSelectedWeekend || isRest,
             pauseReason: isSelectedWeekend ? "Víkendová pauza" : "Volný den"
           }
-        ];
+        );
       }
 
       const evening = [
         {
           id: "ashwa",
           name: "Hepatica Fermentovaná Ashwagandha",
-          dose: "1 kapsle před spaním",
+          dose: "1 kapsle (s večeří / před spaním)",
           adjusted: false,
-          note: "Snížení večerního kortizolu a hlubší spánek. Víkend pauza (v So–Ne ji máš v MAXXWIN).",
+          note: "Snížení večerního kortizolu a hlubší spánek. Pokud nadýmá nalačno, vezmi ji ihned po večeři. Víkend pauza.",
           paused: isSelectedWeekend || advice.pauseAshwa,
           pauseReason: isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (únava/drive)"
         }
@@ -924,6 +1068,7 @@
       const key = getDateKeyForDayIdx(selectedIdx);
       state.checks[key] = {};
       state.feelings[key] = { energy: 0, libido: 0, joints: 0 };
+      state.useVenom[key] = false;
       saveState();
       render();
     }
@@ -975,6 +1120,7 @@
       const isSelectedWeekend = (selectedIdx >= 5);
       const dayKey = getDateKeyForDayIdx(selectedIdx);
       const dayMode = getSelectedDayMode();
+      const withVenom = getUseVenom();
 
       document.getElementById("dateBadge").textContent =
         `${DAYS_FULL[selectedIdx]} ${selectedDate.getDate()}. ${selectedDate.getMonth() + 1}.` +
@@ -993,6 +1139,16 @@
       document.getElementById("btnModeTrain").classList.toggle("active", dayMode === "train");
       document.getElementById("btnModeSplit").classList.toggle("active", dayMode === "split");
       document.getElementById("btnModeRest").classList.toggle("active", dayMode === "rest");
+
+      // Zobrazení a stav přepínače SportWave Venom
+      const venomWrap = document.getElementById("venomToggleWrap");
+      if (dayMode === "rest") {
+        venomWrap.style.display = "none";
+      } else {
+        venomWrap.style.display = "flex";
+        venomWrap.classList.toggle("active", withVenom);
+        document.getElementById("venomCheckIcon").textContent = withVenom ? "✓" : "";
+      }
 
       const cycleEl = document.getElementById("cycleStatus");
       if (isSelectedWeekend) {
@@ -1043,7 +1199,7 @@
         document.getElementById("eveningBlockTitle").textContent = "3. Večer před spaním";
       }
 
-      const items = getItems(isSelectedWeekend, advice, dayMode);
+      const items = getItems(isSelectedWeekend, advice, dayMode, withVenom);
       renderBlock("blockMorning", items.morning, dayKey);
       renderBlock("blockPre", items.pre, dayKey);
       if (dayMode === "split") {
