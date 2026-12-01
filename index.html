@@ -109,7 +109,6 @@
     .pill-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .pill-val { font-size: 0.95rem; font-weight: 700; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
 
-    /* Chytré vyhodnocení protokolu */
     .advisor-box {
       border-radius: 14px;
       padding: 12px 13px;
@@ -143,7 +142,6 @@
       color: var(--text);
     }
 
-    /* Přepínač režimu dne (Jen trénink / Trénink + Večer / Volný den) */
     .mode-switcher {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -204,7 +202,6 @@
       color: var(--warn);
     }
 
-    /* Přepínač SportWave Venom uvnitř předtréninkového bloku */
     .venom-toggle {
       display: flex;
       align-items: center;
@@ -473,13 +470,11 @@
       </div>
     </div>
 
-    <!-- AUTOMATICKÉ VYHODNOCENÍ PODLE POCITŮ -->
     <div class="advisor-box mode-info" id="advisorBox">
       <div class="advisor-title" id="advisorTitle">Vyhodnocení protokolu</div>
       <div class="advisor-text" id="advisorText">Zapisuj denně Energie, Libido a Klouby dole – aplikace podle nich upraví dávky.</div>
     </div>
 
-    <!-- PŘEPÍNAČ REŽIMU DNE -->
     <div class="mode-switcher">
       <button type="button" class="mode-btn" id="btnModeTrain" onclick="setDayMode('train')">Jen trénink</button>
       <button type="button" class="mode-btn split" id="btnModeSplit" onclick="setDayMode('split')">Trénink + Večer</button>
@@ -503,7 +498,6 @@
       </div>
     </div>
 
-    <!-- BLOK 1 -->
     <div class="section">
       <div class="section-head">
         <div class="section-title">1. Ráno po snídani</div>
@@ -512,14 +506,12 @@
       <div id="blockMorning"></div>
     </div>
 
-    <!-- BLOK 2 -->
     <div class="section">
       <div class="section-head">
         <div class="section-title" id="preBlockTitle">2. 45–60 min před tréninkem / výkonem</div>
         <div class="section-sub" id="preBlockSub">NO pumpa, PDE5 &amp; fokus</div>
       </div>
 
-      <!-- VOLITELNÝ PŘEPÍNAČ PRO SPORTWAVE VENOM -->
       <div class="venom-toggle" id="venomToggleWrap" onclick="toggleUseVenom()">
         <div class="venom-left">
           <div class="venom-box-check" id="venomCheckIcon"></div>
@@ -533,7 +525,6 @@
       <div id="blockPre"></div>
     </div>
 
-    <!-- BLOK 2B: POUZE V REŽIMU TRÉNINK + VEČER -->
     <div class="section evening-boost" id="sectionDateNight" style="display:none;">
       <div class="section-head">
         <div class="section-title" style="color:var(--purple);">2B. 45–60 min před večerem / fajn chvilkou</div>
@@ -542,7 +533,6 @@
       <div id="blockDateNight"></div>
     </div>
 
-    <!-- BLOK 3 -->
     <div class="section">
       <div class="section-head">
         <div class="section-title" id="eveningBlockTitle">3. Večer před spaním</div>
@@ -551,7 +541,6 @@
       <div id="blockEvening"></div>
     </div>
 
-    <!-- POCIT DNE -->
     <div class="section">
       <div class="section-head">
         <div class="section-title">Pocit dne (klepnutím přepni)</div>
@@ -622,13 +611,48 @@
       return getDateKeyOffset(targetIdx - todayIdx);
     }
 
-    let state = JSON.parse(localStorage.getItem("supp_protocol_v9") || "{}");
-    if (!state.checks) state.checks = {};
-    if (!state.feelings) state.feelings = {};
-    if (!state.dayModes) state.dayModes = {};
-    if (!state.useVenom) state.useVenom = {};
-    if (!state.fadogiaStart) state.fadogiaStart = getDateKeyForDayIdx(todayIdx);
-    if (typeof state.fadogiaManualOff !== "boolean") state.fadogiaManualOff = false;
+    // Automatická migrace dat ze starších verzí (v8, v7, v6) do v9
+    function loadMigratedState() {
+      const legacyKeys = ["supp_protocol_v8", "supp_protocol_v7", "supp_protocol_v6"];
+      let current = JSON.parse(localStorage.getItem("supp_protocol_v9") || "{}");
+
+      if (!current.migratedFromLegacy) {
+        for (const k of legacyKeys) {
+          const oldRaw = localStorage.getItem(k);
+          if (oldRaw) {
+            try {
+              const old = JSON.parse(oldRaw);
+              current.checks = { ...(old.checks || {}), ...(current.checks || {}) };
+              current.feelings = { ...(old.feelings || {}), ...(current.feelings || {}) };
+              current.dayModes = { ...(old.dayModes || {}), ...(current.dayModes || {}) };
+              if (old.fadogiaStart && old.fadogiaStart !== getDateKeyForDayIdx(todayIdx)) {
+                current.fadogiaStart = old.fadogiaStart;
+              }
+              if (typeof old.fadogiaManualOff === "boolean") {
+                current.fadogiaManualOff = old.fadogiaManualOff;
+              }
+              break;
+            } catch (e) {}
+          }
+        }
+        current.migratedFromLegacy = true;
+      }
+
+      if (!current.checks) current.checks = {};
+      if (!current.feelings) current.feelings = {};
+      if (!current.dayModes) current.dayModes = {};
+      if (!current.useVenom) current.useVenom = {};
+      // Výchozí start protokolu nastaven na středu 25. 11. 2026 (den 7 v úterý 1. 12.)
+      if (!current.fadogiaStart || current.fadogiaStart === getDateKeyForDayIdx(todayIdx)) {
+        current.fadogiaStart = "2026-11-25";
+      }
+      if (typeof current.fadogiaManualOff !== "boolean") current.fadogiaManualOff = false;
+
+      localStorage.setItem("supp_protocol_v9", JSON.stringify(current));
+      return current;
+    }
+
+    let state = loadMigratedState();
 
     function saveState() {
       localStorage.setItem("supp_protocol_v9", JSON.stringify(state));
@@ -852,7 +876,6 @@
       let dateNight = [];
 
       if (isSplit) {
-        // ROZDĚLENÝ REŽIM: TRÉNINK + VEČER
         if (withVenom) {
           pre.push({
             id: "venom_train",
@@ -940,7 +963,6 @@
           }
         ];
       } else {
-        // KLASICKÝ REŽIM: JEN TRÉNINK NEBO VOLNÝ DEN
         if (withVenom && !isRest) {
           pre.push({
             id: "venom_pre",
@@ -1140,7 +1162,6 @@
       document.getElementById("btnModeSplit").classList.toggle("active", dayMode === "split");
       document.getElementById("btnModeRest").classList.toggle("active", dayMode === "rest");
 
-      // Zobrazení a stav přepínače SportWave Venom
       const venomWrap = document.getElementById("venomToggleWrap");
       if (dayMode === "rest") {
         venomWrap.style.display = "none";
