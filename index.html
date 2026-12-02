@@ -24,6 +24,8 @@
       --blue-soft: rgba(56, 189, 248, 0.14);
       --purple: #c084fc;
       --purple-soft: rgba(192, 132, 252, 0.14);
+      --pink: #f472b6;
+      --pink-soft: rgba(244, 114, 182, 0.14);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -142,9 +144,10 @@
       color: var(--text);
     }
 
+    /* Přepínač režimu dne (4 volby v mřížce 2x2 pro přehlednost na mobilu) */
     .mode-switcher {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -177,6 +180,12 @@
       background: var(--blue-soft);
       border-color: var(--blue);
       color: var(--blue);
+    }
+
+    button.mode-btn.rest-action.active {
+      background: var(--pink-soft);
+      border-color: var(--pink);
+      color: var(--pink);
     }
 
     .controls {
@@ -269,6 +278,10 @@
       border-color: rgba(192, 132, 252, 0.35);
     }
 
+    .section.action-boost {
+      border-color: rgba(244, 114, 182, 0.38);
+    }
+
     .section-head {
       display: flex;
       justify-content: space-between;
@@ -340,6 +353,10 @@
     .item-dose.purple {
       color: var(--purple);
       background: var(--purple-soft);
+    }
+    .item-dose.pink {
+      color: var(--pink);
+      background: var(--pink-soft);
     }
     .item-note { font-size: 0.79rem; color: var(--muted); margin-top: 3px; }
 
@@ -479,6 +496,7 @@
       <button type="button" class="mode-btn" id="btnModeTrain" onclick="setDayMode('train')">Jen trénink</button>
       <button type="button" class="mode-btn split" id="btnModeSplit" onclick="setDayMode('split')">Trénink + Večer</button>
       <button type="button" class="mode-btn rest" id="btnModeRest" onclick="setDayMode('rest')">Volný den</button>
+      <button type="button" class="mode-btn rest-action" id="btnModeRestAction" onclick="setDayMode('rest_action')">Volno + Akce</button>
     </div>
 
     <div class="controls">
@@ -506,7 +524,7 @@
       <div id="blockMorning"></div>
     </div>
 
-    <div class="section">
+    <div class="section" id="sectionPre">
       <div class="section-head">
         <div class="section-title" id="preBlockTitle">2. 45–60 min před tréninkem / výkonem</div>
         <div class="section-sub" id="preBlockSub">NO pumpa, PDE5 &amp; fokus</div>
@@ -555,7 +573,7 @@
       </div>
       <ul class="rules-list">
         <li><strong>Nikdy ne nalačno:</strong> Tongkat Ali 3 %, Fadogii a Zinek ber až po snídani (prevence nevolnosti).</li>
-        <li><strong>SportWave Venom (16,5 g):</strong> Používej jen před tréninkem, <strong>nikdy před večerní akcí</strong> (kofein stahuje cévy a Beta-Alanin svědí).</li>
+        <li><strong>SportWave Venom (16,5 g):</strong> Používej jen před tréninkem, <strong>nikdy před akcí</strong> (kofein stahuje cévy a Beta-Alanin svědí).</li>
         <li><strong>Odměrka 0,5 ml = ~250 mg prášku:</strong> U Škornice a L-Theaninu proto 0,5 g odpovídá 2 zarovnaným 0,5ml odměrkám.</li>
         <li><strong>Víkend So–Ne:</strong> Pauza od Tongkat Ali, Fadogie, Škornice, Bóru i večerní Ashwagandhy. Ráno místo nich dáváš <strong>MAXXWIN ranní směs (5,5 g)</strong> + D3+K2, Zinek a Boswellii.</li>
         <li><strong>Fadogia limit:</strong> Max. 3–4 týdny v kuse (Po–Pá), pak min. 2 týdny pauza kvůli játrům.</li>
@@ -611,7 +629,6 @@
       return getDateKeyOffset(targetIdx - todayIdx);
     }
 
-    // Automatická migrace dat ze starších verzí (v8, v7, v6) do v9
     function loadMigratedState() {
       const legacyKeys = ["supp_protocol_v8", "supp_protocol_v7", "supp_protocol_v6"];
       let current = JSON.parse(localStorage.getItem("supp_protocol_v9") || "{}");
@@ -642,7 +659,6 @@
       if (!current.feelings) current.feelings = {};
       if (!current.dayModes) current.dayModes = {};
       if (!current.useVenom) current.useVenom = {};
-      // Výchozí start protokolu nastaven na středu 25. 11. 2026 (den 7 v úterý 1. 12.)
       if (!current.fadogiaStart || current.fadogiaStart === getDateKeyForDayIdx(todayIdx)) {
         current.fadogiaStart = "2026-11-25";
       }
@@ -660,13 +676,13 @@
 
     function getSelectedDayMode() {
       const key = getDateKeyForDayIdx(selectedIdx);
-      return state.dayModes[key] || "train";
+      return state.dayModes[key] || "train"; // 'train' | 'split' | 'rest' | 'rest_action'
     }
 
     function setDayMode(mode) {
       const key = getDateKeyForDayIdx(selectedIdx);
       state.dayModes[key] = mode;
-      if (mode === "rest") {
+      if (mode === "rest" || mode === "rest_action") {
         state.useVenom[key] = false;
       }
       saveState();
@@ -675,7 +691,8 @@
 
     function getUseVenom() {
       const key = getDateKeyForDayIdx(selectedIdx);
-      return !!state.useVenom[key] && getSelectedDayMode() !== "rest";
+      const mode = getSelectedDayMode();
+      return !!state.useVenom[key] && mode !== "rest" && mode !== "rest_action";
     }
 
     function toggleUseVenom() {
@@ -792,6 +809,7 @@
       const fadogiaInfo = getFadogiaCycleInfo(isSelectedWeekend);
       const isSplit = (dayMode === "split");
       const isRest = (dayMode === "rest");
+      const isRestAction = (dayMode === "rest_action");
 
       let tongkatDose = "1–2 kapsle (250–500 mg)";
       let tongkatAdjusted = false;
@@ -875,7 +893,57 @@
       let pre = [];
       let dateNight = [];
 
-      if (isSplit) {
+      if (isRestAction) {
+        // VOLNÝ DEN + AKCE PŘES DEN (čistý NO + PDE5 mix bez kofeinu)
+        pre = [
+          {
+            id: "citrulin_action",
+            name: "L-Citrulin (prášek)",
+            dose: "5–6 g čistý (nebo 7–8 g malát)",
+            adjusted: true,
+            pink: true,
+            note: "Rychlý nástup oxidu dusnatého (NO) 45–60 min před akcí (účinek trvá 2,5–3 hod).",
+            paused: false
+          },
+          {
+            id: "pine_action",
+            name: "Borovicová kůra (90 % OPC)",
+            dose: "1 kapsle (240 mg)",
+            adjusted: true,
+            pink: true,
+            note: "Aktivuje eNOS enzym a prodlužuje účinek L-Citrulinu.",
+            paused: false
+          },
+          {
+            id: "ginger_action",
+            name: "Kenay Černý zázvor (SIRTMAX®)",
+            dose: "1–2 kapsle (100–200 mg)",
+            adjusted: true,
+            pink: true,
+            note: "15 % polymethoxyflavonů (inhibice PDE5). Před delší akcí dej 2 kapsle (ideálně s trochou jídla/tuku).",
+            paused: false
+          },
+          {
+            id: "theanine_action",
+            name: "BrainMax L-Theanine (prášek)",
+            dose: advice.boostTheanine ? "400 mg (2 odměrky)" : "200 mg (1 zarovnaná odměrka)",
+            adjusted: true,
+            pink: true,
+            note: "Uvolnění hlavy, klid a lepší kontrola bez kofeinu.",
+            paused: false
+          },
+          {
+            id: "skornice_action",
+            name: "Škornice 10 % icariin (2. dávka)",
+            dose: "0,5 g (2 zarovnané 0,5ml odměrky)",
+            adjusted: true,
+            pink: true,
+            note: "Synergie icariinu s Černým zázvorem na tvrdost a výdrž (jen Po–Pá).",
+            paused: isSelectedWeekend,
+            pauseReason: "Víkendová pauza (5+2)"
+          }
+        ];
+      } else if (isSplit) {
         if (withVenom) {
           pre.push({
             id: "venom_train",
@@ -1100,7 +1168,7 @@
       const dayChecks = state.checks[dayKey] || {};
       el.innerHTML = items.map(item => {
         const checked = !!dayChecks[item.id];
-        const doseCls = item.purple ? "purple" : (item.adjusted ? "adjusted" : "");
+        const doseCls = item.pink ? "pink" : (item.purple ? "purple" : (item.adjusted ? "adjusted" : ""));
         return `
           <div class="item ${checked ? "checked" : ""} ${item.paused ? "off-day" : ""}" onclick="toggleCheck('${item.id}')">
             <div class="checkbox">${checked ? "✓" : ""}</div>
@@ -1161,9 +1229,10 @@
       document.getElementById("btnModeTrain").classList.toggle("active", dayMode === "train");
       document.getElementById("btnModeSplit").classList.toggle("active", dayMode === "split");
       document.getElementById("btnModeRest").classList.toggle("active", dayMode === "rest");
+      document.getElementById("btnModeRestAction").classList.toggle("active", dayMode === "rest_action");
 
       const venomWrap = document.getElementById("venomToggleWrap");
-      if (dayMode === "rest") {
+      if (dayMode === "rest" || dayMode === "rest_action") {
         venomWrap.style.display = "none";
       } else {
         venomWrap.style.display = "flex";
@@ -1207,18 +1276,31 @@
         fBar.style.width = `${Math.round((fInfo.cycleDay / 21) * 100)}%`;
       }
 
+      const secPre = document.getElementById("sectionPre");
       const secDateNight = document.getElementById("sectionDateNight");
-      if (dayMode === "split") {
-        document.getElementById("preBlockTitle").textContent = "2A. 45–60 min před tréninkem (1. vlna)";
-        document.getElementById("preBlockSub").textContent = "Svalová pumpa & fokus";
-        secDateNight.style.display = "block";
-        document.getElementById("eveningBlockTitle").textContent = "3. Večer před spaním";
-      } else {
-        document.getElementById("preBlockTitle").textContent = "2. 45–60 min před tréninkem / výkonem";
-        document.getElementById("preBlockSub").textContent = "NO pumpa, PDE5 & fokus";
+      const preTitleEl = document.getElementById("preBlockTitle");
+      const preSubEl = document.getElementById("preBlockSub");
+
+      secPre.classList.remove("action-boost");
+      preTitleEl.style.color = "";
+
+      if (dayMode === "rest_action") {
+        secPre.classList.add("action-boost");
+        preTitleEl.style.color = "var(--pink)";
+        preTitleEl.textContent = "2. 45–60 min před akcí přes den";
+        preSubEl.textContent = "NO pumpa & PDE5 (bez kofeinu)";
         secDateNight.style.display = "none";
-        document.getElementById("eveningBlockTitle").textContent = "3. Večer před spaním";
+      } else if (dayMode === "split") {
+        preTitleEl.textContent = "2A. 45–60 min před tréninkem (1. vlna)";
+        preSubEl.textContent = "Svalová pumpa & fokus";
+        secDateNight.style.display = "block";
+      } else {
+        preTitleEl.textContent = "2. 45–60 min před tréninkem / výkonem";
+        preSubEl.textContent = "NO pumpa, PDE5 & fokus";
+        secDateNight.style.display = "none";
       }
+
+      document.getElementById("eveningBlockTitle").textContent = "3. Večer před spaním";
 
       const items = getItems(isSelectedWeekend, advice, dayMode, withVenom);
       renderBlock("blockMorning", items.morning, dayKey);
