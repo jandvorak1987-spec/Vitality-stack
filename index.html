@@ -144,7 +144,6 @@
       color: var(--text);
     }
 
-    /* Přepínač režimu dne (4 volby v mřížce 2x2 pro přehlednost na mobilu) */
     .mode-switcher {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -676,7 +675,7 @@
 
     function getSelectedDayMode() {
       const key = getDateKeyForDayIdx(selectedIdx);
-      return state.dayModes[key] || "train"; // 'train' | 'split' | 'rest' | 'rest_action'
+      return state.dayModes[key] || "train";
     }
 
     function setDayMode(mode) {
@@ -727,6 +726,7 @@
           text: "Klepni dole na Energie, Libido a Klouby. Jakmile se objeví trend, protokol automaticky upraví dávky.",
           reduceTongkat: false,
           pauseTongkat: false,
+          pauseBoron: false,
           pauseAshwa: false,
           boostTheanine: false
         };
@@ -740,22 +740,24 @@
       if (current.joints === 3 || jointPainDays >= 1 || (jointSensitiveDays >= 2 && lowLibidoDays >= 1)) {
         return {
           mode: "mode-danger",
-          title: "Úprava: Pauza od Tongkat Ali na 3 dny",
-          text: "Klouby/šlachy hlásí přetížení nebo pokles estradiolu. Tongkat Ali dočasně vysazen – nech srovnat klouby, pak najeď jen na 1 kapsli.",
+          title: "Úprava: Pauza od Tongkat Ali a Bóru na 3 dny",
+          text: "Klouby/šlachy hlásí přetížení nebo pokles estradiolu. Tongkat Ali i Bór dočasně vysazeny – nech srovnat E2 a klouby, pak najeď jen na 1 kapsli Tongkatu.",
           reduceTongkat: false,
           pauseTongkat: true,
+          pauseBoron: true,
           pauseAshwa: false,
           boostTheanine: false
         };
       }
 
-      if (current.joints === 2 || jointSensitiveDays >= 1 || lowLibidoDays >= 2) {
+      if (current.joints === 2 || jointSensitiveDays >= 1 || lowLibidoDays >= 1) {
         return {
           mode: "mode-warn",
-          title: "Úprava: Tongkat Ali snížen na 1 kapsli (250 mg)",
-          text: "Preventivní snížení dávky kvůli citlivosti kloubů nebo kolísání libida, aby neklesl estradiol příliš nízko.",
+          title: "Úprava: Tongkat Ali na 1 kapsli + pauza od Bóru",
+          text: "Preventivní snížení Tongkat Ali na 250 mg a dočasné vysazení Bóru kvůli citlivosti kloubů nebo poklesu libida/erekce, aby se srovnal estradiol.",
           reduceTongkat: true,
           pauseTongkat: false,
+          pauseBoron: true,
           pauseAshwa: false,
           boostTheanine: false
         };
@@ -768,6 +770,7 @@
           text: "Opakovaná únava a nižší drive mohou značit otupělost (anhedonii) z Ashwagandhy. Večerní dávka pozastavena, Theanin zvednut na 400 mg.",
           reduceTongkat: false,
           pauseTongkat: false,
+          pauseBoron: false,
           pauseAshwa: true,
           boostTheanine: true
         };
@@ -780,6 +783,7 @@
           text: "Energie i libido na maximu a klouby v klidu. Drž přesně toto dávkování a nic nenavyšuj.",
           reduceTongkat: false,
           pauseTongkat: false,
+          pauseBoron: false,
           pauseAshwa: false,
           boostTheanine: false
         };
@@ -791,6 +795,7 @@
         text: "Všechny hodnoty v normě. Pokračuj ve standardním cyklu 5 + 2.",
         reduceTongkat: false,
         pauseTongkat: false,
+        pauseBoron: false,
         pauseAshwa: false,
         boostTheanine: false
       };
@@ -851,9 +856,9 @@
           name: "Warrior Boron (Bór)",
           dose: "1 kapsle (3–6 mg dle etikety)",
           adjusted: false,
-          note: "Snižuje SHBG a posiluje účinek Tongkat Ali. O víkendu pauza (cyklus 5+2).",
-          paused: isSelectedWeekend,
-          pauseReason: "Víkendová pauza (5+2)"
+          note: "Snižuje SHBG a posiluje účinek Tongkat Ali. O víkendu i při poklesu libida/E2 má pauzu.",
+          paused: isSelectedWeekend || advice.pauseBoron,
+          pauseReason: isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (srovnání E2)"
         },
         {
           id: "d3k2_am",
@@ -894,7 +899,6 @@
       let dateNight = [];
 
       if (isRestAction) {
-        // VOLNÝ DEN + AKCE PŘES DEN (čistý NO + PDE5 mix bez kofeinu)
         pre = [
           {
             id: "citrulin_action",
@@ -938,7 +942,7 @@
             dose: "0,5 g (2 zarovnané 0,5ml odměrky)",
             adjusted: true,
             pink: true,
-            note: "Synergie icariinu s Černým zázvorem na tvrdost a výdrž (jen Po–Pá).",
+            note: "Synergie icariinu s Černým zázvorem na tvrdost a výdrž (jen Po–Pá; dopoledne těsně po snídani vynech).",
             paused: isSelectedWeekend,
             pauseReason: "Víkendová pauza (5+2)"
           }
