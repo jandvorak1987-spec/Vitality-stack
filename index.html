@@ -571,7 +571,8 @@
         <div class="section-title">Bezpečnostní pojistky</div>
       </div>
       <ul class="rules-list">
-        <li><strong>Nikdy ne nalačno:</strong> Tongkat Ali 3 %, Fadogii a Zinek ber až po snídani (prevence nevolnosti).</li>
+        <li><strong>Nikdy ne nalačno:</strong> Tongkat Ali 3 % (500 mg), Fadogii a Zinek ber až po snídani (prevence nevolnosti).</li>
+        <li><strong>Tongkat Ali 500 mg max. 1 kapsle:</strong> Nikdy neber 2 kapsle (1 000 mg) – silný 3% extrakt jinak srazí estradiol a zhorší erekci. Při úpravě ber 1 kapsli jen obden (Po–St–Pá) nebo 1/2 kapsle (250 mg).</li>
         <li><strong>SportWave Venom (16,5 g):</strong> Používej jen před tréninkem, <strong>nikdy před akcí</strong> (kofein stahuje cévy a Beta-Alanin svědí).</li>
         <li><strong>Odměrka 0,5 ml = ~250 mg prášku:</strong> U Škornice a L-Theaninu proto 0,5 g odpovídá 2 zarovnaným 0,5ml odměrkám.</li>
         <li><strong>Víkend So–Ne:</strong> Pauza od Tongkat Ali, Fadogie, Škornice, Bóru i večerní Ashwagandhy. Ráno místo nich dáváš <strong>MAXXWIN ranní směs (5,5 g)</strong> + D3+K2, Zinek a Boswellii.</li>
@@ -723,7 +724,7 @@
         return {
           mode: "mode-info",
           title: "Standardní režim (čekám na záznam pocitů)",
-          text: "Klepni dole na Energie, Libido a Klouby. Jakmile se objeví trend, protokol automaticky upraví dávky.",
+          text: "Tongkat Ali nastaven na max. 1 kapsli (500 mg) Po–Pá a Bór obden (Po–St–Pá), aby neklesal estradiol.",
           reduceTongkat: false,
           pauseTongkat: false,
           pauseBoron: false,
@@ -740,8 +741,8 @@
       if (current.joints === 3 || jointPainDays >= 1 || (jointSensitiveDays >= 2 && lowLibidoDays >= 1)) {
         return {
           mode: "mode-danger",
-          title: "Úprava: Pauza od Tongkat Ali a Bóru na 3 dny",
-          text: "Klouby/šlachy hlásí přetížení nebo pokles estradiolu. Tongkat Ali i Bór dočasně vysazeny – nech srovnat E2 a klouby, pak najeď jen na 1 kapsli Tongkatu.",
+          title: "Úprava: Pauza od Tongkat Ali (500 mg) a Bóru na 3 dny",
+          text: "Klouby/šlachy hlásí přetížení nebo pokles estradiolu. Tongkat Ali i Bór dočasně vysazeny – nech srovnat E2, pak najeď jen obden (Po–St–Pá).",
           reduceTongkat: false,
           pauseTongkat: true,
           pauseBoron: true,
@@ -753,8 +754,8 @@
       if (current.joints === 2 || jointSensitiveDays >= 1 || lowLibidoDays >= 1) {
         return {
           mode: "mode-warn",
-          title: "Úprava: Tongkat Ali na 1 kapsli + pauza od Bóru",
-          text: "Preventivní snížení Tongkat Ali na 250 mg a dočasné vysazení Bóru kvůli citlivosti kloubů nebo poklesu libida/erekce, aby se srovnal estradiol.",
+          title: "Úprava: Tongkat Ali obden (Po–St–Pá) + pauza od Bóru",
+          text: "U 500mg kapslí přepnuto na režim obden (Po–St–Pá) nebo 1/2 kapsle (250 mg) a Bór dočasně vysazen, aby se srovnal estradiol a erekce.",
           reduceTongkat: true,
           pauseTongkat: false,
           pauseBoron: true,
@@ -792,7 +793,7 @@
       return {
         mode: "mode-info",
         title: "Stabilní průběh",
-        text: "Všechny hodnoty v normě. Pokračuj ve standardním cyklu 5 + 2.",
+        text: "Všechny hodnoty v normě. Tongkat Ali 1 kapsle (500 mg) Po–Pá, Bór obden (Po–St–Pá).",
         reduceTongkat: false,
         pauseTongkat: false,
         pauseBoron: false,
@@ -815,23 +816,37 @@
       const isSplit = (dayMode === "split");
       const isRest = (dayMode === "rest");
       const isRestAction = (dayMode === "rest_action");
+      // Obden v pracovním týdnu = Po (0), St (2), Pá (4); pauza v Út (1) a Čt (3)
+      const isEvenWeekdayOff = (selectedIdx === 1 || selectedIdx === 3);
 
-      let tongkatDose = "1–2 kapsle (250–500 mg)";
+      let tongkatDose = "1 kapsle (500 mg) • max. 1 ks";
       let tongkatAdjusted = false;
+      let tongkatPaused = isSelectedWeekend || advice.pauseTongkat;
+      let tongkatPauseReason = isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (srovnání E2)";
+
       if (advice.reduceTongkat) {
-        tongkatDose = "1 kapsle (250 mg) • snížená dávka";
+        tongkatDose = "1 kapsle obden (Po–St–Pá) nebo 1/2 kapsle (250 mg)";
         tongkatAdjusted = true;
+        if (!isSelectedWeekend && !advice.pauseTongkat && isEvenWeekdayOff) {
+          tongkatPaused = true;
+          tongkatPauseReason = "Snížený režim (obden Po–St–Pá)";
+        }
       }
+
+      let boronPaused = isSelectedWeekend || advice.pauseBoron || isEvenWeekdayOff;
+      let boronPauseReason = isSelectedWeekend
+        ? "Víkendová pauza (5+2)"
+        : (advice.pauseBoron ? "Auto-pauza (srovnání E2)" : "Pauza (režim obden Po–St–Pá)");
 
       const morning = [
         {
           id: "tongkat",
-          name: "Tongkat Ali 3 % (SOMA HERB)",
+          name: "Tongkat Ali 3 % (SOMA HERB – 500 mg)",
           dose: tongkatDose,
           adjusted: tongkatAdjusted,
-          note: "Po snídani. Snižuje SHBG a kortizol, zvedá volný testosteron.",
-          paused: isSelectedWeekend || advice.pauseTongkat,
-          pauseReason: isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (klouby/E2)"
+          note: "Po snídani (max. 1 kapsle = 500 mg, nikdy 2 ks). Snižuje SHBG a zvedá volný testosteron.",
+          paused: tongkatPaused,
+          pauseReason: tongkatPauseReason
         },
         {
           id: "fadogia",
@@ -854,11 +869,11 @@
         {
           id: "boron_am",
           name: "Warrior Boron (Bór)",
-          dose: "1 kapsle (3–6 mg dle etikety)",
+          dose: "1 kapsle obden (Po–St–Pá)",
           adjusted: false,
-          note: "Snižuje SHBG a posiluje účinek Tongkat Ali. O víkendu i při poklesu libida/E2 má pauzu.",
-          paused: isSelectedWeekend || advice.pauseBoron,
-          pauseReason: isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (srovnání E2)"
+          note: "Snižuje SHBG. Při 500mg Tongkat Ali stačí obden (Po–St–Pá), aby nesrazil estradiol příliš nízko.",
+          paused: boronPaused,
+          pauseReason: boronPauseReason
         },
         {
           id: "d3k2_am",
