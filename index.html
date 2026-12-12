@@ -210,6 +210,26 @@
       color: var(--warn);
     }
 
+    button.ctrl.danger-btn.active {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* Box pro 10denní kompletní reset (byliny + abstinence) */
+    .reset-box {
+      background: rgba(239, 68, 68, 0.07);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .reset-box.active {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
     .venom-toggle {
       display: flex;
       align-items: center;
@@ -357,6 +377,10 @@
       color: var(--pink);
       background: var(--pink-soft);
     }
+    .item-dose.danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
     .item-note { font-size: 0.79rem; color: var(--muted); margin-top: 3px; }
 
     .tag-pause {
@@ -396,6 +420,10 @@
       height: 100%;
       background: var(--warn);
       transition: width 0.25s ease;
+    }
+
+    .progress-bar.danger {
+      background: var(--danger);
     }
 
     .feelings-grid {
@@ -502,6 +530,20 @@
       <button class="ctrl" onclick="resetSelectedDay()">Reset dne</button>
     </div>
 
+    <!-- 10DENNÍ KOMPLETNÍ RESET (BYLINY + ABSTINENCE) -->
+    <div class="reset-box" id="resetProtocolBox">
+      <div class="fadogia-row">
+        <div>
+          <div style="font-size:0.84rem; font-weight:800; color:var(--danger);" id="resetBoxTitle">10denní Kompletní RESET (byliny + abstinence)</div>
+          <div style="font-size:0.76rem; color:var(--muted);" id="resetBoxSub">Vysadí byliny i pre-workouty + hlídá pauzu od masturbace pro obnovu E2 a dopaminu</div>
+        </div>
+        <button class="ctrl danger-btn" id="btnToggleFullReset" onclick="toggleFullReset()">Spustit RESET</button>
+      </div>
+      <div class="progress-wrap" id="resetProgressWrap" style="display:none;">
+        <div class="progress-bar danger" id="resetProgressBar" style="width: 10%;"></div>
+      </div>
+    </div>
+
     <div class="fadogia-box">
       <div class="fadogia-row">
         <div>
@@ -571,12 +613,11 @@
         <div class="section-title">Bezpečnostní pojistky</div>
       </div>
       <ul class="rules-list">
+        <li><strong>Kompletní RESET (7–10 dní):</strong> Při výpadku ranní i denní erekce vysaď všechny byliny a boostery (nech jen D3+K2 a Zinek) a dej pauzu od masturbace i „testování“ erekce nanečisto.</li>
         <li><strong>Nikdy ne nalačno:</strong> Tongkat Ali 3 % (500 mg), Fadogii a Zinek ber až po snídani (prevence nevolnosti).</li>
-        <li><strong>Tongkat Ali 500 mg max. 1 kapsle:</strong> Nikdy neber 2 kapsle (1 000 mg) – silný 3% extrakt jinak srazí estradiol a zhorší erekci. Při úpravě ber 1 kapsli jen obden (Po–St–Pá) nebo 1/2 kapsle (250 mg).</li>
-        <li><strong>SportWave Venom (16,5 g):</strong> Používej jen před tréninkem, <strong>nikdy před akcí</strong> (kofein stahuje cévy a Beta-Alanin svědí).</li>
-        <li><strong>Odměrka 0,5 ml = ~250 mg prášku:</strong> U Škornice a L-Theaninu proto 0,5 g odpovídá 2 zarovnaným 0,5ml odměrkám.</li>
+        <li><strong>Tongkat Ali 500 mg max. 1 kapsle:</strong> Nikdy neber 2 kapsle (1 000 mg) – silný 3% extrakt jinak srazí estradiol a zhorší erekci. Po resetu ber 1 kapsli jen obden (Po–St–Pá) nebo 1/2 kapsle (250 mg).</li>
+        <li><strong>SportWave Venom (16,5 g / Caffeine Free 16 g):</strong> Caffeine Free obsahuje synefrin a adaptogeny – během resetu ani před akcí nepoužívat.</li>
         <li><strong>Víkend So–Ne:</strong> Pauza od Tongkat Ali, Fadogie, Škornice, Bóru i večerní Ashwagandhy. Ráno místo nich dáváš <strong>MAXXWIN ranní směs (5,5 g)</strong> + D3+K2, Zinek a Boswellii.</li>
-        <li><strong>Fadogia limit:</strong> Max. 3–4 týdny v kuse (Po–Pá), pak min. 2 týdny pauza kvůli játrům.</li>
       </ul>
     </div>
   </div>
@@ -664,6 +705,13 @@
       }
       if (typeof current.fadogiaManualOff !== "boolean") current.fadogiaManualOff = false;
 
+      // Přednastavený 10denní kompletní reset od soboty 12. 12. 2026 (lze kdykoliv vypnout/zapnout tlačítkem)
+      if (typeof current.fullResetInitDone !== "boolean") {
+        current.fullResetActive = true;
+        current.fullResetStart = "2026-12-12";
+        current.fullResetInitDone = true;
+      }
+
       localStorage.setItem("supp_protocol_v9", JSON.stringify(current));
       return current;
     }
@@ -672,6 +720,37 @@
 
     function saveState() {
       localStorage.setItem("supp_protocol_v9", JSON.stringify(state));
+    }
+
+    function getFullResetInfo() {
+      if (!state.fullResetActive || !state.fullResetStart) {
+        return { active: false, day: 0, total: 10 };
+      }
+      const selectedDateStr = getDateKeyForDayIdx(selectedIdx);
+      const selDate = new Date(selectedDateStr + "T00:00:00");
+      const startDate = new Date(state.fullResetStart + "T00:00:00");
+      const diffDays = Math.floor((selDate - startDate) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) {
+        return { active: false, day: 0, total: 10 };
+      }
+      const dayNum = diffDays + 1;
+      if (dayNum > 10) {
+        return { active: false, day: dayNum, total: 10 };
+      }
+      return { active: true, day: dayNum, total: 10 };
+    }
+
+    function toggleFullReset() {
+      if (state.fullResetActive) {
+        state.fullResetActive = false;
+      } else {
+        state.fullResetActive = true;
+        state.fullResetStart = getDateKeyForDayIdx(todayIdx);
+        const todayKey = getDateKeyForDayIdx(todayIdx);
+        state.useVenom[todayKey] = false;
+      }
+      saveState();
+      render();
     }
 
     function getSelectedDayMode() {
@@ -692,7 +771,8 @@
     function getUseVenom() {
       const key = getDateKeyForDayIdx(selectedIdx);
       const mode = getSelectedDayMode();
-      return !!state.useVenom[key] && mode !== "rest" && mode !== "rest_action";
+      const resetInfo = getFullResetInfo();
+      return !!state.useVenom[key] && mode !== "rest" && mode !== "rest_action" && !resetInfo.active;
     }
 
     function toggleUseVenom() {
@@ -707,7 +787,20 @@
       render();
     }
 
-    function evaluateProtocol() {
+    function evaluateProtocol(resetInfo) {
+      if (resetInfo.active) {
+        return {
+          mode: "mode-danger",
+          title: `Kompletní RESET aktivní (den ${resetInfo.day}/${resetInfo.total})`,
+          text: "Všechny byliny, adaptogeny i boostery jsou pozastavené + běží abstinence od masturbace a porna. Bereš jen D3+K2, Zinek a Boswellii, aby se srovnal estradiol a dopamin.",
+          reduceTongkat: false,
+          pauseTongkat: true,
+          pauseBoron: true,
+          pauseAshwa: true,
+          boostTheanine: false
+        };
+      }
+
       const keys = [
         getDateKeyForDayIdx(selectedIdx),
         getDateKeyOffset(-1),
@@ -802,29 +895,31 @@
       };
     }
 
-    function getFadogiaCycleInfo(isSelectedWeekend) {
+    function getFadogiaCycleInfo(isSelectedWeekend, isResetActive) {
       const start = new Date(state.fadogiaStart + "T00:00:00");
       const diffDays = Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
       const cycleDay = (diffDays % 35) + 1;
       const autoOff = cycleDay > 21;
-      const isOff = state.fadogiaManualOff || autoOff || isSelectedWeekend;
+      const isOff = state.fadogiaManualOff || autoOff || isSelectedWeekend || isResetActive;
       return { cycleDay, autoOff, isOff };
     }
 
-    function getItems(isSelectedWeekend, advice, dayMode, withVenom) {
-      const fadogiaInfo = getFadogiaCycleInfo(isSelectedWeekend);
+    function getItems(isSelectedWeekend, advice, dayMode, withVenom, resetInfo) {
+      const isReset = resetInfo.active;
+      const fadogiaInfo = getFadogiaCycleInfo(isSelectedWeekend, isReset);
       const isSplit = (dayMode === "split");
       const isRest = (dayMode === "rest");
       const isRestAction = (dayMode === "rest_action");
-      // Obden v pracovním týdnu = Po (0), St (2), Pá (4); pauza v Út (1) a Čt (3)
       const isEvenWeekdayOff = (selectedIdx === 1 || selectedIdx === 3);
 
       let tongkatDose = "1 kapsle (500 mg) • max. 1 ks";
       let tongkatAdjusted = false;
-      let tongkatPaused = isSelectedWeekend || advice.pauseTongkat;
-      let tongkatPauseReason = isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (srovnání E2)";
+      let tongkatPaused = isReset || isSelectedWeekend || advice.pauseTongkat;
+      let tongkatPauseReason = isReset
+        ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+        : (isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (srovnání E2)");
 
-      if (advice.reduceTongkat) {
+      if (advice.reduceTongkat && !isReset) {
         tongkatDose = "1 kapsle obden (Po–St–Pá) nebo 1/2 kapsle (250 mg)";
         tongkatAdjusted = true;
         if (!isSelectedWeekend && !advice.pauseTongkat && isEvenWeekdayOff) {
@@ -833,12 +928,28 @@
         }
       }
 
-      let boronPaused = isSelectedWeekend || advice.pauseBoron || isEvenWeekdayOff;
-      let boronPauseReason = isSelectedWeekend
-        ? "Víkendová pauza (5+2)"
-        : (advice.pauseBoron ? "Auto-pauza (srovnání E2)" : "Pauza (režim obden Po–St–Pá)");
+      let boronPaused = isReset || isSelectedWeekend || advice.pauseBoron || isEvenWeekdayOff;
+      let boronPauseReason = isReset
+        ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+        : (isSelectedWeekend
+          ? "Víkendová pauza (5+2)"
+          : (advice.pauseBoron ? "Auto-pauza (srovnání E2)" : "Pauza (režim obden Po–St–Pá)"));
 
-      const morning = [
+      const morning = [];
+
+      if (isReset) {
+        morning.push({
+          id: "abstinence_reset",
+          name: "Abstinence (bez masturbace, porna a testování)",
+          dose: `Den ${resetInfo.day} z ${resetInfo.total} • Dopamin reset`,
+          adjusted: true,
+          danger: true,
+          note: "Žádná masturbace ani kontrolní zkoušení erekce nanečisto. Sleduj jen spontánní ranní erekce.",
+          paused: false
+        });
+      }
+
+      morning.push(
         {
           id: "tongkat",
           name: "Tongkat Ali 3 % (SOMA HERB – 500 mg)",
@@ -855,7 +966,9 @@
           adjusted: false,
           note: "Stimulace LH a objemu. Cyklus 3 týdny Po–Pá, pak 2 týdny pauza.",
           paused: fadogiaInfo.isOff,
-          pauseReason: isSelectedWeekend ? "Víkendová pauza" : "2týdenní pauza cyklu"
+          pauseReason: isReset
+            ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+            : (isSelectedWeekend ? "Víkendová pauza" : "2týdenní pauza cyklu")
         },
         {
           id: "skornice_am",
@@ -863,8 +976,8 @@
           dose: "0,5 g (2 zarovnané 0,5ml odměrky)",
           adjusted: false,
           note: "Základní denní hladina icariinu (1 odměrka ≈ 250 mg). Rozmíchat ve vodě nebo džusu.",
-          paused: isSelectedWeekend,
-          pauseReason: "Víkendová pauza (5+2)"
+          paused: isReset || isSelectedWeekend,
+          pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Víkendová pauza (5+2)"
         },
         {
           id: "boron_am",
@@ -885,8 +998,8 @@
         },
         {
           id: "zinc_am",
-          name: "AllNutrition Zinc Forte",
-          dose: "1 tableta (nebo 1/2 dle mg)",
+          name: "AllNutrition Zinc Forte (zinek laktát 60 mg)",
+          dose: "1 tableta (~15 mg čistého zinku)",
           adjusted: false,
           note: "Tvorba testosteronu a objem ejakulátu. Vždy po snídani (nikdy nalačno).",
           paused: false
@@ -896,7 +1009,7 @@
           name: "Swanson Full Spectrum Boswellia",
           dose: "1 kapsle",
           adjusted: false,
-          note: "Ochrana kloubů a šlach při těžkém tréninku a užívání Tongkat Ali.",
+          note: "Ochrana kloubů a šlach při těžkém tréninku.",
           paused: false
         },
         {
@@ -904,11 +1017,11 @@
           name: "MAXXWIN Ranní nápoj (Guarana, Maca, Ashwa, Vit. C)",
           dose: "5,5 g (1 odměrka do vody)",
           adjusted: true,
-          note: "Víkendový udržovák (330 mg Guarana, 220 mg Maca, 220 mg Ashwagandha, 330 mg Vit. C). V týdnu vynecháváš.",
-          paused: !isSelectedWeekend,
-          pauseReason: "Pouze o víkendu (So–Ne)"
+          note: "Víkendový udržovák (330 mg Guarana, 220 mg Maca, 220 mg Ashwagandha, 330 mg Vit. C). V týdnu i při resetu vynecháváš.",
+          paused: isReset || !isSelectedWeekend,
+          pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Pouze o víkendu (So–Ne)"
         }
-      ];
+      );
 
       let pre = [];
       let dateNight = [];
@@ -922,7 +1035,8 @@
             adjusted: true,
             pink: true,
             note: "Rychlý nástup oxidu dusnatého (NO) 45–60 min před akcí (účinek trvá 2,5–3 hod).",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "pine_action",
@@ -931,7 +1045,8 @@
             adjusted: true,
             pink: true,
             note: "Aktivuje eNOS enzym a prodlužuje účinek L-Citrulinu.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "ginger_action",
@@ -940,7 +1055,8 @@
             adjusted: true,
             pink: true,
             note: "15 % polymethoxyflavonů (inhibice PDE5). Před delší akcí dej 2 kapsle (ideálně s trochou jídla/tuku).",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "theanine_action",
@@ -949,7 +1065,8 @@
             adjusted: true,
             pink: true,
             note: "Uvolnění hlavy, klid a lepší kontrola bez kofeinu.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "skornice_action",
@@ -958,12 +1075,12 @@
             adjusted: true,
             pink: true,
             note: "Synergie icariinu s Černým zázvorem na tvrdost a výdrž (jen Po–Pá; dopoledne těsně po snídani vynech).",
-            paused: isSelectedWeekend,
-            pauseReason: "Víkendová pauza (5+2)"
+            paused: isReset || isSelectedWeekend,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Víkendová pauza (5+2)"
           }
         ];
       } else if (isSplit) {
-        if (withVenom) {
+        if (withVenom && !isReset) {
           pre.push({
             id: "venom_train",
             name: "SportWave Venom Preworkout",
@@ -983,7 +1100,8 @@
             note: withVenom
               ? "Ve Venomu už máš 6 g Citrulin Malátu. Dosyp jen 2–3 g čistého Citrulinu, pokud chceš extra pumpu."
               : "Svalová pumpa a prokrvení na trénink (druhou část necháváš na večer).",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "pine_train",
@@ -993,7 +1111,8 @@
             note: withVenom
               ? "Aktivuje eNOS enzym a zesiluje Citrulin i dusičnany z červené řepy ve Venomu."
               : "Aktivuje eNOS enzym na celé odpoledne i večer.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "theanine_train",
@@ -1003,12 +1122,10 @@
             note: withVenom
               ? "100 mg L-Theaninu už máš přímo ve Venomu (přidej 1/2 odměrky jen kdybys chtěl víc zjemnit kofein)."
               : "Čistý fokus na těžké série bez přestimulování.",
-            paused: withVenom
+            paused: isReset || withVenom,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Již obsaženo ve Venomu (100 mg)"
           }
         );
-        if (withVenom) {
-          pre[pre.length - 1].pauseReason = "Již obsaženo ve Venomu (100 mg)";
-        }
 
         dateNight = [
           {
@@ -1018,7 +1135,8 @@
             adjusted: true,
             purple: true,
             note: "Čerstvá vlna oxidu dusnatého (NO) 45–60 min před večerem.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "ginger_night",
@@ -1027,7 +1145,8 @@
             adjusted: true,
             purple: true,
             note: "15 % polymethoxyflavonů (inhibice PDE5). Před delším večerem dej 2 kapsle.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           },
           {
             id: "skornice_night",
@@ -1036,8 +1155,8 @@
             adjusted: true,
             purple: true,
             note: "Synergie icariinu s Černým zázvorem na tvrdost a výdrž (jen Po–Pá).",
-            paused: isSelectedWeekend,
-            pauseReason: "Víkendová pauza (5+2)"
+            paused: isReset || isSelectedWeekend,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Víkendová pauza (5+2)"
           },
           {
             id: "theanine_night",
@@ -1046,11 +1165,12 @@
             adjusted: true,
             purple: true,
             note: "Uvolnění hlavy, klid a lepší kontrola nad tempem.",
-            paused: false
+            paused: isReset,
+            pauseReason: `RESET pauza (${resetInfo.day}/${resetInfo.total})`
           }
         ];
       } else {
-        if (withVenom && !isRest) {
+        if (withVenom && !isRest && !isReset) {
           pre.push({
             id: "venom_pre",
             name: "SportWave Venom Preworkout",
@@ -1070,10 +1190,12 @@
 
         let theanineDose = advice.boostTheanine ? "400 mg (2 odměrky) • zvýšeno" : "200–400 mg (1–2 odměrky)";
         let theanineNote = "Klidný fokus, tlumí nervozitu a stresový blok. Přisypat do sklenice k Citrulinu.";
-        let theaninePaused = false;
-        let theaninePauseReason = "";
+        let theaninePaused = isReset || isRest;
+        let theaninePauseReason = isReset
+          ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+          : "Volný den (nepovinné)";
 
-        if (withVenom) {
+        if (withVenom && !isReset) {
           if (advice.boostTheanine) {
             theanineDose = "+200–300 mg (1 odměrka navíc)";
             theanineNote = "Ve Venomu je 100 mg; poradce doporučuje 400 mg celkem, proto dosyp 1 zarovnanou odměrku.";
@@ -1091,8 +1213,8 @@
             dose: citrulinDose,
             adjusted: withVenom,
             note: citrulinNote,
-            paused: isRest,
-            pauseReason: "Volný den (nepovinné)"
+            paused: isReset || isRest,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Volný den (nepovinné)"
           },
           {
             id: "pine",
@@ -1102,8 +1224,8 @@
             note: withVenom
               ? "Aktivuje eNOS enzym a zesiluje Citrulin i dusičnany z červené řepy ve Venomu."
               : "Aktivuje eNOS enzym a prodlužuje účinek L-Citrulinu.",
-            paused: isRest,
-            pauseReason: "Volný den (nepovinné)"
+            paused: isReset || isRest,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Volný den (nepovinné)"
           },
           {
             id: "ginger",
@@ -1111,8 +1233,8 @@
             dose: "1–2 kapsle (100–200 mg)",
             adjusted: false,
             note: "15 % polymethoxyflavonů (inhibice PDE5). Před náročným večerem dej 2 kapsle (bez Venomu).",
-            paused: isRest,
-            pauseReason: "Volný den (nepovinné)"
+            paused: isReset || isRest,
+            pauseReason: isReset ? `RESET pauza (${resetInfo.day}/${resetInfo.total})` : "Volný den (nepovinné)"
           },
           {
             id: "theanine",
@@ -1129,8 +1251,10 @@
             dose: "0,5 g (2 zarovnané 0,5ml odměrky)",
             adjusted: false,
             note: "Volitelný booster před těžkým tréninkem nebo večerem (jen Po–Pá).",
-            paused: isSelectedWeekend || isRest,
-            pauseReason: isSelectedWeekend ? "Víkendová pauza" : "Volný den"
+            paused: isReset || isSelectedWeekend || isRest,
+            pauseReason: isReset
+              ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+              : (isSelectedWeekend ? "Víkendová pauza" : "Volný den")
           }
         );
       }
@@ -1141,9 +1265,11 @@
           name: "Hepatica Fermentovaná Ashwagandha",
           dose: "1 kapsle (s večeří / před spaním)",
           adjusted: false,
-          note: "Snížení večerního kortizolu a hlubší spánek. Pokud nadýmá nalačno, vezmi ji ihned po večeři. Víkend pauza.",
-          paused: isSelectedWeekend || advice.pauseAshwa,
-          pauseReason: isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (únava/drive)"
+          note: "Snížení večerního kortizolu a hlubší spánek. Pokud nadýmá nalačno, vezmi ji ihned po večeři. Víkend i reset pauza.",
+          paused: isReset || isSelectedWeekend || advice.pauseAshwa,
+          pauseReason: isReset
+            ? `RESET pauza (${resetInfo.day}/${resetInfo.total})`
+            : (isSelectedWeekend ? "Víkendová pauza (5+2)" : "Auto-pauza (únava/drive)")
         }
       ];
 
@@ -1187,7 +1313,9 @@
       const dayChecks = state.checks[dayKey] || {};
       el.innerHTML = items.map(item => {
         const checked = !!dayChecks[item.id];
-        const doseCls = item.pink ? "pink" : (item.purple ? "purple" : (item.adjusted ? "adjusted" : ""));
+        const doseCls = item.danger
+          ? "danger"
+          : (item.pink ? "pink" : (item.purple ? "purple" : (item.adjusted ? "adjusted" : "")));
         return `
           <div class="item ${checked ? "checked" : ""} ${item.paused ? "off-day" : ""}" onclick="toggleCheck('${item.id}')">
             <div class="checkbox">${checked ? "✓" : ""}</div>
@@ -1229,6 +1357,7 @@
       const isSelectedWeekend = (selectedIdx >= 5);
       const dayKey = getDateKeyForDayIdx(selectedIdx);
       const dayMode = getSelectedDayMode();
+      const resetInfo = getFullResetInfo();
       const withVenom = getUseVenom();
 
       document.getElementById("dateBadge").textContent =
@@ -1250,8 +1379,41 @@
       document.getElementById("btnModeRest").classList.toggle("active", dayMode === "rest");
       document.getElementById("btnModeRestAction").classList.toggle("active", dayMode === "rest_action");
 
+      // Render 10denního reset boxu
+      const rBox = document.getElementById("resetProtocolBox");
+      const rTitle = document.getElementById("resetBoxTitle");
+      const rSub = document.getElementById("resetBoxSub");
+      const rBtn = document.getElementById("btnToggleFullReset");
+      const rWrap = document.getElementById("resetProgressWrap");
+      const rBar = document.getElementById("resetProgressBar");
+
+      rBox.classList.toggle("active", state.fullResetActive);
+      rBtn.classList.toggle("active", state.fullResetActive);
+      rBtn.textContent = state.fullResetActive ? "Ukončit RESET" : "Spustit 10d RESET";
+
+      if (state.fullResetActive) {
+        rWrap.style.display = "block";
+        if (resetInfo.active) {
+          rTitle.textContent = `Kompletní RESET: Den ${resetInfo.day} / ${resetInfo.total}`;
+          rSub.textContent = "Byliny a boostery STOP + abstinence od masturbace (jen D3+K2, Zinek, Boswellia)";
+          rBar.style.width = `${Math.round((resetInfo.day / resetInfo.total) * 100)}%`;
+        } else if (resetInfo.day > 10) {
+          rTitle.textContent = "Kompletní RESET dokončen (10/10 dní)";
+          rSub.textContent = "Klikni na Ukončit RESET pro návrat k udržovacímu režimu (Tongkat obden)";
+          rBar.style.width = "100%";
+        } else {
+          rTitle.textContent = `Kompletní RESET naplánován od ${state.fullResetStart}`;
+          rSub.textContent = "Tento den je ještě před spuštěním pauzy";
+          rBar.style.width = "0%";
+        }
+      } else {
+        rWrap.style.display = "none";
+        rTitle.textContent = "10denní Kompletní RESET (byliny + abstinence)";
+        rSub.textContent = "Vysadí byliny i pre-workouty + hlídá pauzu od masturbace pro obnovu E2 a dopaminu";
+      }
+
       const venomWrap = document.getElementById("venomToggleWrap");
-      if (dayMode === "rest" || dayMode === "rest_action") {
+      if (dayMode === "rest" || dayMode === "rest_action" || resetInfo.active) {
         venomWrap.style.display = "none";
       } else {
         venomWrap.style.display = "flex";
@@ -1260,19 +1422,21 @@
       }
 
       const cycleEl = document.getElementById("cycleStatus");
-      if (isSelectedWeekend) {
+      if (resetInfo.active) {
+        cycleEl.innerHTML = `<span style="color:var(--danger)">● RESET (${resetInfo.day}/${resetInfo.total})</span>`;
+      } else if (isSelectedWeekend) {
         cycleEl.innerHTML = `<span style="color:var(--warn)">● Víkend (MAXXWIN)</span>`;
       } else {
         cycleEl.innerHTML = `<span style="color:var(--accent)">● Aktivní den (Po–Pá)</span>`;
       }
 
-      const advice = evaluateProtocol();
+      const advice = evaluateProtocol(resetInfo);
       const advBox = document.getElementById("advisorBox");
       advBox.className = `advisor-box ${advice.mode}`;
       document.getElementById("advisorTitle").textContent = advice.title;
       document.getElementById("advisorText").textContent = advice.text;
 
-      const fInfo = getFadogiaCycleInfo(isSelectedWeekend);
+      const fInfo = getFadogiaCycleInfo(isSelectedWeekend, resetInfo.active);
       const fTitle = document.getElementById("fadogiaTitle");
       const fSub = document.getElementById("fadogiaSub");
       const fBar = document.getElementById("fadogiaBar");
@@ -1281,7 +1445,11 @@
       fBtn.classList.toggle("active", state.fadogiaManualOff);
       fBtn.textContent = state.fadogiaManualOff ? "Pauza zapnuta" : "Vynutit pauzu";
 
-      if (state.fadogiaManualOff) {
+      if (resetInfo.active) {
+        fTitle.textContent = `Fadogia Agrestis: Pozastaveno (Kompletní RESET)`;
+        fSub.textContent = "Všechny byliny jsou během 10denního resetu mimo provoz";
+        fBar.style.width = "0%";
+      } else if (state.fadogiaManualOff) {
         fTitle.textContent = "Fadogia Agrestis: Manuální pauza";
         fSub.textContent = "Pozastaveno – klikni pro obnovení cyklu";
         fBar.style.width = "0%";
@@ -1321,7 +1489,7 @@
 
       document.getElementById("eveningBlockTitle").textContent = "3. Večer před spaním";
 
-      const items = getItems(isSelectedWeekend, advice, dayMode, withVenom);
+      const items = getItems(isSelectedWeekend, advice, dayMode, withVenom, resetInfo);
       renderBlock("blockMorning", items.morning, dayKey);
       renderBlock("blockPre", items.pre, dayKey);
       if (dayMode === "split") {
